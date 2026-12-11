@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rpgdata-lab"
+version = "0.1.0"
+description = "Generate a balanced skeleton of RPG data (monsters, items, drops, crafting, shops) and check it after you edit it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["skilltree-lab>=0.1.0"]
+keywords = ["rpg", "game-development", "game-balance", "procedural-generation", "godot", "unity"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Games/Entertainment :: Role-Playing",
+  "Topic :: Software Development :: Code Generators",
+]
+
+[project.urls]
+Homepage = "https://github.com/remnantlab/rpgdata-lab"
+Issues = "https://github.com/remnantlab/rpgdata-lab/issues"
+Changelog = "https://github.com/remnantlab/rpgdata-lab/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+rpgdata = "rpgdata_lab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rpgdata_lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
