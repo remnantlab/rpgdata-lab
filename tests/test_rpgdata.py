@@ -47,6 +47,8 @@ def test_bands_cover_every_level_once(top):
 
 @pytest.mark.parametrize("raw", [
     {"damage": "ratio"},
+    {"hero": {"hp": [10, 12], "attack": [1, 0.5], "defense": [0, 10]}, "feel": {"hits_to_kill": 1, "hits_to_die": 1}},
+    {"hero": {"hp": [10, 12], "attack": [1, 0], "defense": [0, 0]}, "feel": {"hits_to_kill": 20}},
     {"seed": 7}, {"seed": "words work too"},
     {"max_level": 100, "regions": 8}, {"max_level": 10, "regions": 2}, {"max_level": 100, "regions": 12, "monsters_per_region": 12},
     {"feel": {"hits_to_kill": 12, "hits_to_die": 3, "fights_per_level": 30, "fights_per_item": 20}},
@@ -161,6 +163,17 @@ def test_added_and_removed_records_and_fields(folder):
             assert "gold" not in t[b] and t[b]["note"] == "mine"
 
 
+def test_a_removed_record_stays_removed_when_its_region_comes_back(folder):
+    i = next(i for i in table(folder, "monsters") if i.startswith("castle"))
+    edit(folder, "monsters", lambda t: t.pop(i))
+    for n in (4, 5, 4, 5):
+        settings(folder, f"regions = {n}\n")
+        assert run(folder, "gen") == 0
+    assert i not in table(folder, "monsters") and any(m.startswith("castle") for m in table(folder, "monsters"))
+    run(folder, "gen", "--fresh")
+    assert i in table(folder, "monsters")
+
+
 def test_records_the_settings_dropped(folder, capsys):
     edit(folder, "monsters", lambda t: t[next(i for i in t if i.startswith("castle"))].update(hp=7))
     settings(folder, "regions = 4\n")
@@ -187,6 +200,9 @@ def test_renaming_a_field_carries_the_edit(folder):
     lambda d: (d / "items.json").unlink(),
     lambda d: (d / store.STATE).unlink(),
     lambda d: (d / store.STATE).write_text("[]", encoding="utf-8"),
+    lambda d: (d / store.STATE).write_text('{"data": [], "fields": {}}', encoding="utf-8"),
+    lambda d: (d / store.STATE).write_text('{"data": {"items": 3}, "fields": {}}', encoding="utf-8"),
+    lambda d: (d / store.STATE).write_text('{"data": {"items": {"a": 3}}, "fields": {}}', encoding="utf-8"),
 ])
 def test_nothing_is_written_when_the_folder_cannot_be_read(folder, break_it):
     d = folder / "data"
@@ -287,5 +303,6 @@ def test_tree(folder):
     assert run(folder, "gen") == 0 and run(folder, "check", "--strict") == 0
     nodes = json.loads((folder / "data" / "tree.json").read_text(encoding="utf-8"))["nodes"]
     assert set(table(folder, "skills")) == {n["label"] for n in nodes} and len(nodes) == len(table(folder, "skills"))
-    (folder / "tree.toml").write_text("shape = ", encoding="utf-8")
-    assert run(folder, "gen") == 1
+    for bad in ("shape = ", 'shape = "branch"\ntiers = "x"\n'):
+        (folder / "tree.toml").write_text(bad, encoding="utf-8")
+        assert run(folder, "gen") == 1

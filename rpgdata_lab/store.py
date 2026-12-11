@@ -110,6 +110,8 @@ def save(folder: Path, new: dict[str, dict], fields: dict, fresh: bool = False) 
             state = read_json(state_path)
             try:
                 last, was = state["data"], state["fields"]
+                if not all(isinstance(r, dict) for t in last.values() for r in t.values()):
+                    raise TypeError
                 disk = read_tables(folder, was)
             except (KeyError, TypeError, AttributeError):
                 raise StoreError(f"{state_path}: not a file rpgdata wrote") from None
@@ -137,7 +139,12 @@ def save(folder: Path, new: dict[str, dict], fields: dict, fresh: bool = False) 
     folder.mkdir(parents=True, exist_ok=True)
     for kind, table in merged.items():
         write_json(folder / f"{kind}.json", rename(table, fields.get(kind, {})))
-    write_json(state_path, {"fields": fields, "data": {**last, **new}})
+    # Records removed by hand stay on file, so they do not return when the settings drop them and make them again.
+    state = {k: dict(t) for k, t in last.items() if k not in new}
+    for kind, table in new.items():
+        removed = {} if fresh else {i: r for i, r in last.get(kind, {}).items() if i not in disk.get(kind, {})}
+        state[kind] = {**removed, **table}
+    write_json(state_path, {"fields": fields, "data": state})
     return notes
 
 

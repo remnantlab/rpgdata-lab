@@ -184,17 +184,22 @@ def _feel(data: dict, cfg: Config, shown) -> list[str]:
     def off(got: float, want: float) -> bool:
         return abs(got / want - 1) > TOLERANCE
 
+    # Small whole numbers cannot hit the target exactly, so a monster counts as off only if half a point would not do.
+    def misses(values: list[float], want: float) -> bool:
+        return min(values) > want * (1 + TOLERANCE) or max(values) < want * (1 - TOLERANCE)
+
     for i, m in data["monsters"].items():
         level, boss = m["level"], bool(m.get("boss"))
         hero = geared(heroes.get(level) or cfg.hero_at(level), level, data["items"], cfg)
-        kill = m["hp"] / hit(hero["attack"], m["defense"], cfg.damage)
+        damage = hit(hero["attack"], m["defense"], cfg.damage)
+        kill = m["hp"] / damage
         want = cfg.feel["hits_to_kill"] * (BOSS_KILL if boss else 1)
-        if off(kill, want):
+        if misses([(m["hp"] - 0.5) / damage, (m["hp"] + 0.5) / damage], want):
             out.append(f"monsters.json: {i}: {shown('monsters', 'hp')} {m['hp']}: "
                        f"{kill:.1f} hits to kill, rpg.toml asks for {want:g}")
-        die = hero["hp"] / max(hit(m["attack"], hero["defense"], cfg.damage), 1e-9)
+        die, *near = (hero["hp"] / max(hit(m["attack"] + d, hero["defense"], cfg.damage), 1e-9) for d in (0, -0.5, 0.5))
         want = cfg.feel["hits_to_die"] / (BOSS_HURT if boss else 1)
-        if off(die, want):
+        if misses(near, want):
             out.append(f"monsters.json: {i}: {shown('monsters', 'attack')} {m['attack']}: "
                        f"kills the hero in {die:.1f} hits, rpg.toml asks for {want:.3g}")
 

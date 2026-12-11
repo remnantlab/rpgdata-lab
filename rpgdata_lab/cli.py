@@ -21,8 +21,8 @@ def _tree(cfg: Config) -> tuple[dict, dict[str, str]]:
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 skilltree(["gen", str(cfg.tree), "-o", tmp])
-        except ValueError as e:     # a .toml that does not parse; its other errors are SystemExit with a message
-            raise ConfigError(f"{cfg.tree}: {e}") from None
+        except (ValueError, TypeError, KeyError) as e:      # skilltree-lab stops cleanly only for some bad settings
+            raise ConfigError(f"{cfg.tree}: {e!r}") from None
         files = {n: (Path(tmp) / n).read_text(encoding="utf-8") for n in ("tree.json", "tree.svg")}
         nodes = store.read_json(Path(tmp) / "tree.json")["nodes"]
     skills = {n["label"]: {"name": n["label"], "tier": n["tier"], "cost": n["cost"],
