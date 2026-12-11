@@ -101,6 +101,9 @@ def test_classes_multiply():
     ({"attributes": {"con": {"gives": {"luck": 1}}}}, "luck"),
     ({"tree": "nowhere.toml"}, "nowhere"),
     ({"words": {"monsters": []}}, "monsters"),
+    ({"sim": {"runs": 0}}, "sim.runs"),
+    ({"sim": {"spread": 2}}, "sim.spread"),
+    ({"sim": {"lives": 2}}, "lives"),
 ])
 def test_bad_settings_say_where(raw, says):
     with pytest.raises(ConfigError, match=says):
@@ -246,12 +249,14 @@ NAMES = {"words": {"monsters": ["wolf", "bat", "imp"]}}
     ("monsters", lambda t: t[FOE]["drops"][0].update(min=5, max=2), "range"),
     ("monsters", lambda t: t[FOE].update(drops="gold"), "list of drops"),
     ("items", lambda t: t[GEAR].pop("slot"), "slot is missing"),
+    ("items", lambda t: t[GEAR].update(slot=["weapon"]), "slot must be text"),
     ("recipes", lambda t: t[BOOK].update(needs=[GEAR]), "items and counts"),
     ("shops", lambda t: t[SHOP].update(sells=None), "list of item"),
     ("items", lambda t: t[GEAR].update(sell=t[GEAR]["price"] + 1), "sold for"),
     ("recipes", lambda t: t.update(x={"makes": BOOK, "count": 9, "needs": {GEAR: 1}}), "sells for"),
     ("recipes", lambda t: t.update(x={"makes": GEAR, "count": 1, "needs": {BOOK: 1}}), "circle"),
     ("recipes", lambda t: t.update(x={"makes": GEAR, "count": 1, "needs": {GEAR: 1}}), "circle"),
+    ("levels", lambda t: [t.pop(str(n)) for n in (7, 20, 21)], "level 7, 20 to 21 missing"),
 ])
 def test_errors(kind, change, says):
     errors, _ = broken(kind, change, **NAMES)
@@ -262,7 +267,7 @@ def test_errors(kind, change, says):
     ("shops", lambda t: t[SHOP]["sells"].remove(GEAR), GEAR),
     ("monsters", lambda t: [t.pop(i) for i in list(t) if i.startswith("castle") and not t[i]["boss"]], "no monster within 5"),
     ("monsters", lambda t: t[FOE].update(hp=t[FOE]["hp"] * 9), "hits to kill"),
-    ("monsters", lambda t: t[FOE].update(attack=t[FOE]["attack"] * 9), "kills the hero"),
+    ("monsters", lambda t: t[FOE].update(attack=t[FOE]["attack"] * 9), "hits to kill the hero"),
     ("levels", lambda t: t["1"].update(xp=9999), "fights to level"),
     ("items", lambda t: t[GEAR].update(price=9999), "fights to buy"),
 ])

@@ -1,4 +1,4 @@
-"""rpgdata init | gen | check"""
+"""rpgdata init | gen | check | sim | diff"""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import store
+from . import diff, sim, store
 from .check import check
 from .config import TEMPLATE, Config, ConfigError, load
 from .generate import generate
@@ -39,16 +39,21 @@ def main(argv: list[str] | None = None) -> int:
     n = sub.add_parser("init", help="write a settings file")
     g = sub.add_parser("gen", help="write the data, keeping your edits")
     c = sub.add_parser("check", help="look for mistakes in the data")
-    for p in (n, g, c):
+    s = sub.add_parser("sim", help="play the data through and see where it gets stuck")
+    d = sub.add_parser("diff", help="show what changed since a git branch or commit")
+    d.add_argument("ref", help="branch or commit, such as origin/main")
+    d.add_argument("--markdown", action="store_true", help="write it for a GitHub page")
+    s.add_argument("--strict", action="store_true", help="fail when a run gets stuck")
+    for p in (n, g, c, s, d):
         p.add_argument("config", nargs="?", default="rpg.toml", type=Path, help="settings file (default: rpg.toml)")
-    for p in (g, c):
+    for p in (g, c, s, d):
         p.add_argument("--data", type=Path, help="data folder (default: data, next to the settings file)")
     g.add_argument("--csv", action="store_true", help="also write each file as CSV")
     g.add_argument("--fresh", action="store_true", help="throw away every hand edit")
     c.add_argument("--strict", action="store_true", help="fail on warnings too")
     a = ap.parse_args(argv)
     try:
-        return {"init": _init, "gen": _gen, "check": _check}[a.cmd](a)
+        return {"init": _init, "gen": _gen, "check": _check, "sim": _sim, "diff": _diff}[a.cmd](a)
     except (ConfigError, store.StoreError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -88,6 +93,30 @@ def _check(a) -> int:
         print(f"warning: {line}")
     print(f"{len(errors)} errors, {len(warnings)} warnings")
     return 1 if errors or (a.strict and warnings) else 0
+
+
+def _sim(a) -> int:
+    cfg, folder = load(a.config), a.data or a.config.parent / "data"
+    data = store.read_tables(folder, cfg.fields)
+    errors, _ = check(data, cfg)
+    if not errors and not data["monsters"]:
+        errors = ["monsters.json: no monsters to fight"]
+    for line in errors:
+        print(f"error: {line}")
+    if errors:
+        return 1
+    results = sim.play(data, cfg)
+    print(sim.report(results, cfg))
+    return 1 if a.strict and any(r.stuck for r in results) else 0
+
+
+def _diff(a) -> int:
+    cfg, folder = load(a.config), a.data or a.config.parent / "data"
+    text = diff.report(a.ref, a.config, folder, cfg, a.markdown)
+    if a.markdown and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")        # it goes into a file that GitHub reads as UTF-8
+    print(text)
+    return 0
 
 
 if __name__ == "__main__":

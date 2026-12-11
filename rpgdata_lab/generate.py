@@ -37,7 +37,7 @@ def attack_for(damage: float, defense: float, rule: str) -> float:
 
 
 def xp_at(level: int) -> int:
-    return 10 + 5 * (level - 1)
+    return 30 + 5 * (level - 1)
 
 
 def gold_at(level: int) -> int:

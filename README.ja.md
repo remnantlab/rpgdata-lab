@@ -12,6 +12,8 @@ $ rpgdata gen
 - **手ごたえを書くだけです。**「モンスターは4発で倒れ、12回戦うとレベルアップ」のように書くと、HP、攻撃力、経験値、価格を計算します。
 - **直した値は残ります。**設定を変えて作り直しても、手で直した値はそのままです。
 - **壊れた所を見つけます。**存在しないアイテムを指すドロップ、入手できないアイテム、お金が増え続けるレシピ、バランスから外れたモンスターを知らせます。
+- **最後まで遊んでみます。**レベル1から最後まで200回仮想でプレイし、誰も勝てないボスやお金が余る所を見つけます。
+- **変更を説明します。**何を直し、ゲームがどう変わるのかをプルリクエストに表示します。
 - **エンジンを選びません。**結果はJSONで、CSVも出力できます。GodotとUnityの例が付いています。
 - **同じシードからは同じデータができます。**モンスターを1体増やしても、ほかは変わりません。
 
@@ -32,6 +34,8 @@ rpgdata gen --csv        # CSVも作ります
 rpgdata gen --fresh      # すべて作り直し、消えた修正を表示します
 rpgdata check            # データを検査します
 rpgdata check --strict   # 警告も失敗として扱います
+rpgdata sim              # 仮想でプレイします（--strict: 行き詰まると失敗）
+rpgdata diff origin/main # 何が変わり、どう影響するかを表示します
 ```
 
 `rpgdata check`はエラーがあると失敗するので、CIで使えます。
@@ -39,6 +43,80 @@ rpgdata check --strict   # 警告も失敗として扱います
 ```
 error: shops.json: forest_shop: sells: no item 'elixir' in items.json
 warning: monsters.json: forest_bandit: hp 900: 81.8 hits to kill, rpg.toml asks for 4
+```
+
+## 仮想プレイ
+
+```
+$ rpgdata sim
+200 runs, seed 1
+
+region    levels  fights  lost  boss beaten at  potions per boss fight  gold left
+forest    1 to 7      81   0.0         level 7                     5.0        712
+desert   8 to 16     112   0.0        level 16                     4.3      2,941
+mine    17 to 26     122   0.0        level 26                     3.3      7,417
+swamp   27 to 38     149   0.4        level 38                     5.0     15,779
+castle  39 to 50     145   0.0        level 50                     5.0     26,966
+
+rich: 26,966 gold left at the end, when the dearest thing on sale costs 648
+rare: forest_rare_weapon and 9 more: 4 fights with the right monster on average, 9 for the unluckiest 10%
+```
+
+仮想の主人公は最初の等級の装備を着けて始めます。自分のレベル以下で最も強いモンスターと戦い、より良い装備を買うか作り、薬を飲み、ボスのレベルに達したらボスに挑みます。
+1つの地域で50回負けると、行き詰まったと見なします。スキル、パーティー、逃走はありません。
+
+```toml
+[sim]
+runs = 200
+spread = 0.1          # ダメージが上下する幅
+crit_chance = 0.05
+crit_damage = 1.5
+potions = 5           # 戦闘ごとに持っていく薬の数
+```
+
+## プルリクエストに変更を表示する
+
+```
+$ rpgdata diff origin/main
+monsters.json: forest_imp: hp 70 -> 140 (hits to kill 4.4 -> 8.8)
+
+                   before   after
+fights to the end     608     608
+stuck runs             0%      0%
+gold left          26,966  26,798
+
+new warning: monsters.json: forest_imp: hp 140: 8.8 hits to kill, rpg.toml asks for 4
+```
+
+今のブランチが`origin/main`から分かれた時点と比べます。コミットしていない修正も含みます。
+次のワークフローは、結果を実行の概要ページに表示します。
+
+```yaml
+on: pull_request
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: pip install rpgdata-lab
+      - run: rpgdata diff origin/${{ github.base_ref }} --markdown >> $GITHUB_STEP_SUMMARY
+      - run: rpgdata check
+```
+
+コメントとして投稿するには、ジョブに書き込み権限を与えてください。フォークからのプルリクエストにはコメントできません。
+
+```yaml
+    permissions:
+      contents: read
+      pull-requests: write
+    # ...
+      - run: |
+          rpgdata diff origin/${{ github.base_ref }} --markdown > diff.md
+          gh pr comment ${{ github.event.number }} --body-file diff.md
+        env:
+          GH_TOKEN: ${{ github.token }}
 ```
 
 ## 設定
@@ -96,11 +174,12 @@ defense = [5, 1]
 | | 足りない項目、数でない値、負の数、ありえない確率 |
 | | 買うか、店の品から作って売るともうかるアイテム |
 | | 自分自身を材料にするレシピ |
+| | `levels.json`に足りないレベル |
 | **警告** | 店、ドロップ、製作のどこからも入手できないアイテム |
 | | 近くにモンスターがいないレベル |
 | | `[feel]`から30%を超えて外れたモンスター、経験値、価格 |
 
-バランスの警告は、基本装備の主人公1人とモンスター1体のダメージだけを比べます。スキル、パーティー、運は計算しません。
+バランスの警告は、基本装備の主人公1人とモンスター1体のダメージだけを比べます。スキル、パーティー、運は計算しません。最初から最後まで確かめるには`rpgdata sim`を使ってください。
 
 ## できないこと
 

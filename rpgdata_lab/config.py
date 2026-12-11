@@ -16,6 +16,7 @@ DEFAULTS = {
     "damage": "subtract",
     "tree": None,
     "feel": {"hits_to_kill": 4, "hits_to_die": 10, "fights_per_level": 12, "fights_per_item": 8},
+    "sim": {"runs": 200, "spread": 0.1, "crit_chance": 0.05, "crit_damage": 1.5, "potions": 5},
     "hero": {"hp": [100, 12], "attack": [10, 2], "defense": [5, 1]},
     "attributes": {},
     "classes": {},
@@ -53,6 +54,13 @@ hits_to_kill = 4            # hits that bring down a monster of your level
 hits_to_die = 10            # hits that bring you down
 fights_per_level = 12
 fights_per_item = 8         # fights that pay for a basic piece of gear
+
+[sim]                       # how `rpgdata sim` plays
+runs = 200
+spread = 0.1                # damage goes up and down by this share
+crit_chance = 0.05
+crit_damage = 1.5
+potions = 5                 # carried into each fight
 
 [hero]                      # value at level 1, and what each level adds
 hp = [100, 12]
@@ -105,6 +113,7 @@ class Config:
     rarities: dict
     words: dict
     fields: dict = field(default_factory=dict)
+    sim: dict = field(default_factory=dict)
 
     def hero_at(self, level: int) -> dict:
         """The hero's attributes and stats at a level, with no gear and no class."""
@@ -147,7 +156,7 @@ def parse(raw: dict, folder: Path = Path(".")) -> Config:
     for k, d in DEFAULTS.items():
         if isinstance(d, dict):
             _table(k, c[k])
-    for k in ("feel", "words"):
+    for k in ("feel", "words", "sim"):
         _known(f"[{k}]", c[k], DEFAULTS[k])
         c[k] = {**DEFAULTS[k], **c[k]}
 
@@ -159,6 +168,12 @@ def parse(raw: dict, folder: Path = Path(".")) -> Config:
         raise ConfigError(f"damage: {c['damage']!r} must be \"subtract\" or \"ratio\"")
     for k, v in c["feel"].items():
         _number(f"feel.{k}", v, 0, above=True)
+    _whole("sim.runs", c["sim"]["runs"], 1)
+    _whole("sim.potions", c["sim"]["potions"], 0)
+    for k in ("spread", "crit_chance"):
+        if _number(f"sim.{k}", c["sim"][k]) > 1:
+            raise ConfigError(f"sim.{k}: {c['sim'][k]!r} must be between 0 and 1")
+    _number("sim.crit_damage", c["sim"]["crit_damage"], 1)
     for k, v in c["words"].items():
         if not isinstance(v, list) or not v or not all(isinstance(w, str) and slug(w) for w in v):
             raise ConfigError(f"words.{k}: must be a list of words")

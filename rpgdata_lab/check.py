@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from .config import Config
 from .generate import BOSS_HURT, BOSS_KILL, geared, hit
@@ -68,7 +69,7 @@ def check(data: dict[str, dict], cfg: Config) -> tuple[list[str], list[str]]:
     if errors:
         return errors, []
 
-    errors += _circles(recipes) + _money(items, recipes, shops)
+    errors += _levels(data["levels"], cfg) + _circles(recipes) + _money(items, recipes, shops)
     return errors, [*_unreachable(items, recipes, shops, monsters), *_gaps(monsters, cfg), *_feel(data, cfg, shown)]
 
 
@@ -88,6 +89,8 @@ def _shape(kind: str, at: str, r: dict, shown) -> list[str]:
                 out.append(f"{at}: {f}: {d['item']}: chance is {chance!r}, not between 0 and 1")
             if not _is_number(lo) or not _is_number(hi) or not 0 <= lo <= hi:
                 out.append(f"{at}: {f}: {d['item']}: min {lo!r} and max {hi!r} do not make a range")
+    if kind == "items":
+        out += [f"{at}: {shown(kind, f)} must be text" for f in ("slot", "rarity") if f in r and not isinstance(r[f], str)]
     if kind == "recipes":
         if "makes" in r and not isinstance(r["makes"], str):
             out.append(f"{at}: {shown(kind, 'makes')} must be an item id")
@@ -167,56 +170,75 @@ def _gaps(monsters: dict, cfg: Config) -> list[str]:
     near = max(3, math.ceil(cfg.max_level / 10))
     levels = {m["level"] for m in monsters.values()}
     empty = [n for n in range(1, cfg.max_level + 1) if not any(abs(n - m) <= near for m in levels)]
+    return [f"monsters.json: no monster within {near} levels of level {run}" for run in _runs(empty)]
+
+
+def _runs(numbers: list[int]) -> list[str]:
+    """[1, 2, 3, 7] -> ["1 to 3", "7"]"""
     runs: list[list[int]] = []
-    for n in empty:
+    for n in numbers:
         if runs and n == runs[-1][1] + 1:
             runs[-1][1] = n
         else:
             runs.append([n, n])
-    return [f"monsters.json: no monster within {near} levels of level {a if a == b else f'{a} to {b}'}" for a, b in runs]
+    return [str(a) if a == b else f"{a} to {b}" for a, b in runs]
 
 
-def _feel(data: dict, cfg: Config, shown) -> list[str]:
+def _levels(levels: dict, cfg: Config) -> list[str]:
     out = []
+    for cls in cfg.classes or [None]:
+        have = {r["level"] for r in levels.values() if r.get("class") == cls}
+        gone = [n for n in range(1, cfg.max_level + 1) if n not in have]
+        if gone:
+            out.append(f"levels.json: {f'{cls}: ' if cls else ''}level {', '.join(_runs(gone))} missing")
+    return out
+
+
+@dataclass
+class Measure:
+    """How one record plays. `low` and `high` are what `got` could be with half a point of rounding."""
+    kind: str
+    id: str
+    field: str
+    value: float
+    label: str
+    got: float
+    low: float
+    high: float
+    want: float
+
+
+def measure(data: dict, cfg: Config) -> list[Measure]:
+    out = []
+
+    def add(kind: str, i: str, f: str, value: float, label: str, got: float, want: float, *near: float) -> None:
+        out.append(Measure(kind, i, f, value, label, got, min([got, *near]), max([got, *near]), want))
+
     # With classes there is no one hero in levels.json, so the plain one in rpg.toml stands in.
     heroes = {} if cfg.classes else {r["level"]: {**cfg.hero_at(1), **r} for r in data["levels"].values()}
-
-    def off(got: float, want: float) -> bool:
-        return abs(got / want - 1) > TOLERANCE
-
-    # Small whole numbers cannot hit the target exactly, so a monster counts as off only if half a point would not do.
-    def misses(values: list[float], want: float) -> bool:
-        return min(values) > want * (1 + TOLERANCE) or max(values) < want * (1 - TOLERANCE)
-
     for i, m in data["monsters"].items():
         level, boss = m["level"], bool(m.get("boss"))
         hero = geared(heroes.get(level) or cfg.hero_at(level), level, data["items"], cfg)
-        damage = hit(hero["attack"], m["defense"], cfg.damage)
-        kill = m["hp"] / damage
-        want = cfg.feel["hits_to_kill"] * (BOSS_KILL if boss else 1)
-        if misses([(m["hp"] - 0.5) / damage, (m["hp"] + 0.5) / damage], want):
-            out.append(f"monsters.json: {i}: {shown('monsters', 'hp')} {m['hp']}: "
-                       f"{kill:.1f} hits to kill, rpg.toml asks for {want:g}")
+        damage = max(hit(hero["attack"], m["defense"], cfg.damage), 1e-9)
+        add("monsters", i, "hp", m["hp"], "hits to kill", m["hp"] / damage,
+            cfg.feel["hits_to_kill"] * (BOSS_KILL if boss else 1), (m["hp"] - 0.5) / damage, (m["hp"] + 0.5) / damage)
         die, *near = (hero["hp"] / max(hit(m["attack"] + d, hero["defense"], cfg.damage), 1e-9) for d in (0, -0.5, 0.5))
-        want = cfg.feel["hits_to_die"] / (BOSS_HURT if boss else 1)
-        if misses(near, want):
-            out.append(f"monsters.json: {i}: {shown('monsters', 'attack')} {m['attack']}: "
-                       f"kills the hero in {die:.1f} hits, rpg.toml asks for {want:.3g}")
+        add("monsters", i, "attack", m["attack"], "hits to kill the hero", die,
+            cfg.feel["hits_to_die"] / (BOSS_HURT if boss else 1), *near)
 
     plain = {m["level"]: m for m in data["monsters"].values() if not m.get("boss")}
     for i, r in data["levels"].items():
         m = plain.get(r["level"])
         if m and r["xp"] and m["xp"]:
-            fights = r["xp"] / m["xp"]
-            if off(fights, cfg.feel["fights_per_level"]):
-                out.append(f"levels.json: {i}: {shown('levels', 'xp')} {r['xp']}: {fights:.1f} fights to level up, "
-                           f"rpg.toml asks for {cfg.feel['fights_per_level']:g}")
+            add("levels", i, "xp", r["xp"], "fights to level up", r["xp"] / m["xp"], cfg.feel["fights_per_level"])
     first = next(iter(cfg.rarities))
     for i, r in data["items"].items():
         m = plain.get(r["level"])
         if m and m["gold"] and r["kind"] == "gear" and r["rarity"] == first:
-            fights = r["price"] / m["gold"]
-            if off(fights, cfg.feel["fights_per_item"]):
-                out.append(f"items.json: {i}: {shown('items', 'price')} {r['price']}: {fights:.1f} fights to buy, "
-                           f"rpg.toml asks for {cfg.feel['fights_per_item']:g}")
+            add("items", i, "price", r["price"], "fights to buy", r["price"] / m["gold"], cfg.feel["fights_per_item"])
     return out
+
+
+def _feel(data: dict, cfg: Config, shown) -> list[str]:
+    return [f"{m.kind}.json: {m.id}: {shown(m.kind, m.field)} {m.value}: {m.got:.1f} {m.label}, rpg.toml asks for {m.want:.3g}"
+            for m in measure(data, cfg) if m.low > m.want * (1 + TOLERANCE) or m.high < m.want * (1 - TOLERANCE)]

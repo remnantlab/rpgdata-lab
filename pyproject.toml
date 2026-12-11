@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rpgdata-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Generate a balanced skeleton of RPG data (monsters, items, drops, crafting, shops) and check it after you edit it."
 readme = "README.md"
 license = "MIT"
