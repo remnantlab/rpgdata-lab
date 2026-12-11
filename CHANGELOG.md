@@ -5,9 +5,10 @@
 - `rpgdata sim` plays the data through from level 1, many times, and tells where it gets stuck, drags or leaves gold over.
 - `rpgdata diff` shows what changed since a branch or commit and what that does to the game, also as a table for a pull
   request.
-- The first levels took up to twice the fights asked for. Monsters now give more XP early on, so `rpgdata gen` changes
-  the XP values you have not edited.
+- The first levels took up to twice the fights asked for. `rpgdata gen` now gives monsters and levels other XP values;
+  the ones you edited stay.
 - `rpgdata check` now fails when `levels.json` lacks a level.
+- `rpgdata --version`.
 
 ## 0.1.0
 

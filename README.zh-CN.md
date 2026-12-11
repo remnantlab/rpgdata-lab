@@ -14,7 +14,7 @@ $ rpgdata gen
 - **找出哪里坏了。** 指向不存在物品的掉落、无法获得的物品、能无限赚钱的配方、偏离平衡的怪物。
 - **替您从头玩到尾。** 从 1 级到结局虚拟游玩 200 次，找出没人能打赢的首领和金钱过剩的地方。
 - **说明改动的影响。** 在拉取请求中显示改了什么，以及游戏会因此发生什么变化。
-- **不挑引擎。** 结果是 JSON，也可以输出 CSV。附有 Godot 和 Unity 示例。
+- **不挑引擎。** 结果是 JSON，也可以输出 CSV。附有 [Godot](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/godot/rpg_data.gd) 和 [Unity](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/unity/RpgData.cs) 示例。
 - **种子相同，数据相同。** 多加一个怪物，其他怪物不会变。
 
 ## 安装
@@ -42,6 +42,11 @@ rpgdata diff origin/main # 显示改了什么、有什么影响
 
 ```
 error: shops.json: forest_shop: sells: no item 'elixir' in items.json
+```
+
+改好之后，它会继续检查平衡：
+
+```
 warning: monsters.json: forest_bandit: hp 900: 81.8 hits to kill, rpg.toml asks for 4
 ```
 
@@ -63,7 +68,7 @@ rare: forest_rare_weapon and 9 more: 4 fights with the right monster on average,
 ```
 
 虚拟主角穿着第一种品质的装备开始，与不高于自身等级的最强怪物战斗，购买或制作更好的装备，喝药水，达到首领等级后挑战首领。
-在一个地区输满 50 次就算卡关。没有技能、队伍和逃跑。
+在一个地区输满 50 次就算卡关。没有技能、队伍和逃跑，也不会出售物品。
 
 ```toml
 [sim]
@@ -101,7 +106,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: pip install rpgdata-lab
-      - run: rpgdata diff origin/${{ github.base_ref }} --markdown >> $GITHUB_STEP_SUMMARY
+      - run: rpgdata diff origin/$GITHUB_BASE_REF --markdown >> $GITHUB_STEP_SUMMARY
       - run: rpgdata check
 ```
 
@@ -113,7 +118,7 @@ jobs:
       pull-requests: write
     # ...
       - run: |
-          rpgdata diff origin/${{ github.base_ref }} --markdown > diff.md
+          rpgdata diff origin/$GITHUB_BASE_REF --markdown > diff.md
           gh pr comment ${{ github.event.number }} --body-file diff.md
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,7 +189,7 @@ defense = [5, 1]
 ## 局限
 
 它生成的是骨架，不是完整的游戏：名称由词表拼成，战斗只计算攻击和防御。
-`check` 只能读取 `gen` 生成的格式，无法检查其他格式的数据。
+`check`、`sim` 和 `diff` 只能读取 `gen` 生成的格式，无法读取其他格式的数据。
 
 ## 许可证
 

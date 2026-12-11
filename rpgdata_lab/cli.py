@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib.metadata
 import io
 import sys
 import tempfile
@@ -34,7 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
-    ap = argparse.ArgumentParser(prog="rpgdata", description="Generate RPG data and check it after you edit it.")
+    ap = argparse.ArgumentParser(prog="rpgdata", description="Generate RPG data, check it after you edit it, and play it through.")
+    ap.add_argument("--version", action="version", version=f"rpgdata {importlib.metadata.version('rpgdata-lab')}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     n = sub.add_parser("init", help="write a settings file")
     g = sub.add_parser("gen", help="write the data, keeping your edits")

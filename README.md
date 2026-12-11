@@ -14,7 +14,7 @@ $ rpgdata gen
 - **It finds what broke.** Drops that point nowhere, items nobody can get, recipes that print money, monsters that fell out of balance.
 - **It plays the game through.** 200 runs from level 1 to the end show which boss nobody beats and where the gold piles up.
 - **It explains a change.** In a pull request: what was edited, and what that does to the game.
-- **Any engine.** The result is plain JSON, and CSV if you want it. Examples for Godot and Unity are included.
+- **Any engine.** The result is plain JSON, and CSV if you want it. Examples for [Godot](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/godot/rpg_data.gd) and [Unity](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/unity/RpgData.cs) are included.
 - **Same seed, same data.** Adding one monster changes none of the others.
 
 ## Install
@@ -42,6 +42,11 @@ rpgdata diff origin/main # what changed, and what that does
 
 ```
 error: shops.json: forest_shop: sells: no item 'elixir' in items.json
+```
+
+Fix that, and it goes on to the balance:
+
+```
 warning: monsters.json: forest_bandit: hp 900: 81.8 hits to kill, rpg.toml asks for 4
 ```
 
@@ -64,7 +69,7 @@ rare: forest_rare_weapon and 9 more: 4 fights with the right monster on average,
 
 The hero starts in the first rarity's gear, fights the strongest monster of at most their own level, buys and crafts
 better gear, drinks potions, and fights each region's boss once they reach its level. After 50 losses in a region the run
-counts as stuck. There are no skills, parties or running away.
+counts as stuck. There are no skills, parties or running away, and nothing is ever sold.
 
 ```toml
 [sim]
@@ -102,7 +107,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: pip install rpgdata-lab
-      - run: rpgdata diff origin/${{ github.base_ref }} --markdown >> $GITHUB_STEP_SUMMARY
+      - run: rpgdata diff origin/$GITHUB_BASE_REF --markdown >> $GITHUB_STEP_SUMMARY
       - run: rpgdata check
 ```
 
@@ -114,7 +119,7 @@ To post it as a comment instead, give the job these permissions. Pull requests f
       pull-requests: write
     # ...
       - run: |
-          rpgdata diff origin/${{ github.base_ref }} --markdown > diff.md
+          rpgdata diff origin/$GITHUB_BASE_REF --markdown > diff.md
           gh pr comment ${{ github.event.number }} --body-file diff.md
         env:
           GH_TOKEN: ${{ github.token }}
@@ -185,7 +190,7 @@ The balance warnings compare one hero in basic gear with one monster, hit for hi
 ## Limits
 
 It makes a skeleton, not a finished game: names are put together from word lists, and the fight is attack against defense.
-`check` reads the files `gen` writes; it cannot read data laid out some other way.
+`check`, `sim` and `diff` read the files `gen` writes; they cannot read data laid out some other way.
 
 ## License
 

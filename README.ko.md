@@ -14,7 +14,7 @@ $ rpgdata gen
 - **어긋난 곳을 찾습니다.** 없는 아이템을 가리키는 드롭, 얻을 수 없는 아이템, 돈이 불어나는 제작법, 밸런스를 벗어난 몬스터를 알려 줍니다.
 - **끝까지 플레이해 봅니다.** 1레벨부터 끝까지 200번 가상으로 플레이해, 이길 수 없는 보스와 돈이 남아도는 곳을 찾습니다.
 - **바뀐 점을 설명합니다.** 무엇을 고쳤고 게임이 어떻게 달라지는지 PR에 보여 줍니다.
-- **엔진을 가리지 않습니다.** 결과는 JSON이고, 원하면 CSV도 만듭니다. Godot과 Unity 예제가 들어 있습니다.
+- **엔진을 가리지 않습니다.** 결과는 JSON이고, 원하면 CSV도 만듭니다. [Godot](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/godot/rpg_data.gd)과 [Unity](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/unity/RpgData.cs) 예제가 있습니다.
 - **같은 시드는 같은 데이터를 만듭니다.** 몬스터를 하나 더해도 나머지는 바뀌지 않습니다.
 
 ## 설치
@@ -42,6 +42,11 @@ rpgdata diff origin/main # 무엇이 바뀌었고 어떤 영향이 있는지 보
 
 ```
 error: shops.json: forest_shop: sells: no item 'elixir' in items.json
+```
+
+이것을 고치면 다음으로 밸런스를 알려 줍니다.
+
+```
 warning: monsters.json: forest_bandit: hp 900: 81.8 hits to kill, rpg.toml asks for 4
 ```
 
@@ -63,7 +68,7 @@ rare: forest_rare_weapon and 9 more: 4 fights with the right monster on average,
 ```
 
 가상 주인공은 첫 등급 장비를 끼고 시작합니다. 자기 레벨 이하에서 가장 강한 몬스터와 싸우고, 더 좋은 장비를 사거나 만들고, 물약을 마시고, 보스의 레벨이 되면 보스에게 도전합니다.
-한 지역에서 50번 지면 막힌 것으로 봅니다. 스킬, 파티, 도망은 없습니다.
+한 지역에서 50번 지면 막힌 것으로 봅니다. 스킬, 파티, 도망은 없고, 물건을 팔지도 않습니다.
 
 ```toml
 [sim]
@@ -106,7 +111,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: pip install rpgdata-lab
-      - run: rpgdata diff origin/${{ github.base_ref }} --markdown >> $GITHUB_STEP_SUMMARY
+      - run: rpgdata diff origin/$GITHUB_BASE_REF --markdown >> $GITHUB_STEP_SUMMARY
       - run: rpgdata check
 ```
 
@@ -118,7 +123,7 @@ PR 댓글로 달려면 작업에 쓰기 권한을 주세요. 포크에서 온 PR
       pull-requests: write
     # ...
       - run: |
-          rpgdata diff origin/${{ github.base_ref }} --markdown > diff.md
+          rpgdata diff origin/$GITHUB_BASE_REF --markdown > diff.md
           gh pr comment ${{ github.event.number }} --body-file diff.md
         env:
           GH_TOKEN: ${{ github.token }}
@@ -189,7 +194,7 @@ defense = [5, 1]
 ## 한계
 
 완성된 게임이 아니라 뼈대를 만듭니다. 이름은 낱말을 이어 붙인 것이고, 전투는 공격과 방어만 계산합니다.
-`check`는 `gen`이 만든 형식만 읽습니다. 다른 형식의 데이터는 검사하지 못합니다.
+`check`, `sim`, `diff`는 `gen`이 만든 형식만 읽습니다. 다른 형식의 데이터는 읽지 못합니다.
 
 ## 라이선스
 

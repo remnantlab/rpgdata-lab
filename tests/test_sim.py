@@ -101,6 +101,21 @@ def test_rare_names_what_only_drops_give():
     assert "rare: forest_rare_weapon and 9 more: 4 fights" in text and "9 for the unluckiest 10%" in text
 
 
+def test_the_rarest_drops():
+    def only(data):
+        for m in data["monsters"].values():
+            m["drops"] = [d for d in m["drops"] if d["item"] != "forest_rare_weapon"]
+        data["monsters"]["forest_imp"]["drops"].append({"item": "forest_rare_weapon", "chance": 1e-7})
+    (res,), cfg = played(only)
+    assert "rare: forest_rare_weapon: 10,000,000 fights" in sim.report([res], cfg)
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit):
+        main(["--version"])
+    assert capsys.readouterr().out.startswith("rpgdata ")
+
+
 def test_slow_levels():
     def greedy(d):
         d["levels"]["20"]["xp"] *= 5

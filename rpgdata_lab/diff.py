@@ -133,7 +133,9 @@ def _indirect(old: dict, new: dict, feel_old: dict, feel_new: dict) -> str | Non
         return None
     _, worst = max(far)
     felt = ", ".join(_moved(feel_old["monsters", worst], feel_new["monsters", worst]))
-    return f"{len(far)} monsters play differently because of other changes, {worst} most of all ({felt})"
+    who = f"{worst} plays" if len(far) == 1 else f"{len(far)} monsters play"
+    most = "" if len(far) == 1 else f", {worst} most of all"
+    return f"{who} differently because of other changes{most} ({felt})"
 
 
 def _compare_lines(old: list[str], new: list[str]) -> tuple[list[str], list[str]]:

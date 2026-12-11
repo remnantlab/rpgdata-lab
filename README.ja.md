@@ -14,7 +14,7 @@ $ rpgdata gen
 - **壊れた所を見つけます。**存在しないアイテムを指すドロップ、入手できないアイテム、お金が増え続けるレシピ、バランスから外れたモンスターを知らせます。
 - **最後まで遊んでみます。**レベル1から最後まで200回仮想でプレイし、誰も勝てないボスやお金が余る所を見つけます。
 - **変更を説明します。**何を直し、ゲームがどう変わるのかをプルリクエストに表示します。
-- **エンジンを選びません。**結果はJSONで、CSVも出力できます。GodotとUnityの例が付いています。
+- **エンジンを選びません。**結果はJSONで、CSVも出力できます。[Godot](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/godot/rpg_data.gd)と[Unity](https://github.com/remnantlab/rpgdata-lab/blob/main/examples/unity/RpgData.cs)の例が付いています。
 - **同じシードからは同じデータができます。**モンスターを1体増やしても、ほかは変わりません。
 
 ## インストール
@@ -42,6 +42,11 @@ rpgdata diff origin/main # 何が変わり、どう影響するかを表示し�
 
 ```
 error: shops.json: forest_shop: sells: no item 'elixir' in items.json
+```
+
+これを直すと、次にバランスを知らせます。
+
+```
 warning: monsters.json: forest_bandit: hp 900: 81.8 hits to kill, rpg.toml asks for 4
 ```
 
@@ -63,7 +68,7 @@ rare: forest_rare_weapon and 9 more: 4 fights with the right monster on average,
 ```
 
 仮想の主人公は最初の等級の装備を着けて始めます。自分のレベル以下で最も強いモンスターと戦い、より良い装備を買うか作り、薬を飲み、ボスのレベルに達したらボスに挑みます。
-1つの地域で50回負けると、行き詰まったと見なします。スキル、パーティー、逃走はありません。
+1つの地域で50回負けると、行き詰まったと見なします。スキル、パーティー、逃走はなく、物を売ることもありません。
 
 ```toml
 [sim]
@@ -101,7 +106,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: pip install rpgdata-lab
-      - run: rpgdata diff origin/${{ github.base_ref }} --markdown >> $GITHUB_STEP_SUMMARY
+      - run: rpgdata diff origin/$GITHUB_BASE_REF --markdown >> $GITHUB_STEP_SUMMARY
       - run: rpgdata check
 ```
 
@@ -113,7 +118,7 @@ jobs:
       pull-requests: write
     # ...
       - run: |
-          rpgdata diff origin/${{ github.base_ref }} --markdown > diff.md
+          rpgdata diff origin/$GITHUB_BASE_REF --markdown > diff.md
           gh pr comment ${{ github.event.number }} --body-file diff.md
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,7 +189,7 @@ defense = [5, 1]
 ## できないこと
 
 完成したゲームではなく、骨組みを作ります。名前は単語をつなげたもので、戦闘は攻撃と防御だけを計算します。
-`check`が読めるのは`gen`が作る形式だけです。ほかの形式のデータは検査できません。
+`check`、`sim`、`diff`が読めるのは`gen`が作る形式だけです。ほかの形式のデータは読めません。
 
 ## ライセンス
 

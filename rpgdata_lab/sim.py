@@ -299,10 +299,10 @@ def _rare(w: World) -> list[str]:
     by_chance: dict[float, list[str]] = defaultdict(list)
     for i, p in best.items():
         if i not in made and 0 < p < 0.5:
-            by_chance[round(p, 6)].append(i)
+            by_chance[float(f"{p:.6g}")].append(i)
     out = []
     for p, names in sorted(by_chance.items())[:3]:
         more = f" and {len(names) - 1} more" if len(names) > 1 else ""
-        out.append(f"rare: {names[0]}{more}: {1 / p:.0f} fights with the right monster on average, "
-                   f"{math.ceil(math.log(0.1) / math.log(1 - p))} for the unluckiest 10%")
+        out.append(f"rare: {names[0]}{more}: {1 / p:,.0f} fights with the right monster on average, "
+                   f"{math.ceil(math.log(0.1) / math.log1p(-p)):,} for the unluckiest 10%")
     return out
