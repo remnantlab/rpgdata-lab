@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The package description on PyPI was missing a comma.
+
 ## 0.2.0
 
 - `rpgdata sim` plays the data through from level 1, many times, and tells where it gets stuck, drags or leaves gold over.
